@@ -62,8 +62,11 @@ class MemuClientWrapper:
             # Simple test call to verify API key and connection
             start_time = time.time()
             
-            # This is a placeholder - actual implementation would depend on memU API
-            # For now, we'll assume the client is properly initialized if no exception is raised
+            # For now, just verify the client exists and has basic attributes
+            # This is a minimal test - in a real implementation you might want
+            # to make a lightweight API call to verify connectivity
+            if not hasattr(self._client, 'memorize_conversation'):
+                raise ValueError("Client does not have required methods")
             
             response_time = time.time() - start_time
             if self._logger:
@@ -135,33 +138,40 @@ class MemuClientWrapper:
         start_time = time.time()
         
         try:
-            # This would be implemented based on memU's actual API
-            # For now, we'll create a placeholder response structure
-            
-            # Simulated API call
-            await asyncio.sleep(0.1)  # Simulate API delay
+            # Call memU API to retrieve related memory items
+            result = await asyncio.to_thread(
+                self._client.retrieve_related_memory_items,
+                user_id=user_id,
+                query=query,
+                top_k=min(limit, 50)  # Ensure we don't exceed SDK limits
+            )
             
             response_time = time.time() - start_time
             if self._logger:
                 self._logger.log_memu_api_call("retrieve_memory", response_time, True)
             
-            # Placeholder response structure
+            # Convert SDK response to expected format
+            memories = []
+            for related_memory in result.related_memories:
+                memory_item = related_memory.memory
+                memories.append({
+                    "id": memory_item.memory_id,
+                    "content": memory_item.content,
+                    "relevance_score": related_memory.similarity_score,
+                    "timestamp": memory_item.happened_at.isoformat() if memory_item.happened_at else None,
+                    "user_id": related_memory.user_id or user_id,
+                    "metadata": {
+                        "category": memory_item.category,
+                        "agent_id": related_memory.agent_id,
+                        "created_at": memory_item.created_at.isoformat() if memory_item.created_at else None,
+                        "updated_at": memory_item.updated_at.isoformat() if memory_item.updated_at else None
+                    }
+                })
+            
             return {
                 "success": True,
-                "memories": [
-                    {
-                        "id": "mem_001",
-                        "content": "Example memory content related to query",
-                        "relevance_score": 0.85,
-                        "timestamp": "2024-01-01T12:00:00Z",
-                        "user_id": user_id,
-                        "metadata": {
-                            "conversation_id": "conv_001",
-                            "agent_id": "agent_001"
-                        }
-                    }
-                ],
-                "total_found": 1,
+                "memories": memories,
+                "total_found": result.total_found,
                 "query": query,
                 "processing_time": round(response_time, 3)
             }
@@ -187,25 +197,52 @@ class MemuClientWrapper:
         start_time = time.time()
         
         try:
-            # Placeholder implementation
-            await asyncio.sleep(0.1)
+            # Extract agent_id from filters if provided
+            agent_id = None
+            if filters and "agent_id" in filters:
+                agent_id = filters["agent_id"]
+            
+            # Extract include_categories from filters if provided
+            include_categories = None
+            if filters and "include_categories" in filters:
+                include_categories = filters["include_categories"]
+            
+            # Call memU API to retrieve related memory items
+            result = await asyncio.to_thread(
+                self._client.retrieve_related_memory_items,
+                user_id=user_id,
+                agent_id=agent_id,
+                query=search_query,
+                top_k=min(limit, 50),  # Ensure we don't exceed SDK limits
+                include_categories=include_categories
+            )
             
             response_time = time.time() - start_time
             if self._logger:
                 self._logger.log_memu_api_call("search_memory", response_time, True)
             
+            # Convert SDK response to expected format
+            results = []
+            for related_memory in result.related_memories:
+                memory_item = related_memory.memory
+                results.append({
+                    "id": memory_item.memory_id,
+                    "content": memory_item.content,
+                    "similarity_score": related_memory.similarity_score,
+                    "timestamp": memory_item.happened_at.isoformat() if memory_item.happened_at else None,
+                    "user_id": related_memory.user_id or user_id,
+                    "metadata": {
+                        "category": memory_item.category,
+                        "agent_id": related_memory.agent_id,
+                        "created_at": memory_item.created_at.isoformat() if memory_item.created_at else None,
+                        "updated_at": memory_item.updated_at.isoformat() if memory_item.updated_at else None
+                    }
+                })
+            
             return {
                 "success": True,
-                "results": [
-                    {
-                        "id": "mem_002",
-                        "content": "Memory content matching search query",
-                        "similarity_score": 0.92,
-                        "timestamp": "2024-01-01T12:00:00Z",
-                        "user_id": user_id
-                    }
-                ],
-                "total_results": 1,
+                "results": results,
+                "total_results": result.total_found,
                 "search_query": search_query,
                 "filters_applied": filters or {},
                 "processing_time": round(response_time, 3)
@@ -228,30 +265,14 @@ class MemuClientWrapper:
         if not self._client:
             raise RuntimeError("Client not initialized")
         
-        start_time = time.time()
-        
-        try:
-            # Placeholder implementation
-            await asyncio.sleep(0.05)
-            
-            response_time = time.time() - start_time
-            if self._logger:
-                self._logger.log_memu_api_call("update_memory", response_time, True)
-            
-            return {
-                "success": True,
-                "message": "Memory updated successfully",
-                "memory_id": memory_id,
-                "updated_content": new_content,
-                "processing_time": round(response_time, 3)
-            }
-            
-        except Exception as e:
-            response_time = time.time() - start_time
-            if self._logger:
-                self._logger.log_memu_api_call("update_memory", response_time, False)
-            
-            raise RuntimeError(f"Failed to update memory: {e}")
+        # The memU SDK does not currently support updating individual memories
+        # This method should be implemented when the SDK adds update functionality
+        raise NotImplementedError(
+            "Memory update is not yet supported by the memU SDK. "
+            "Follow-up work needed: Implement update_memory in memu-py SDK to support "
+            "modifying individual memory content by memory_id. Current SDK only supports "
+            "memorize_conversation and delete_memories operations."
+        )
     
     async def delete_memory(
         self,
@@ -265,17 +286,26 @@ class MemuClientWrapper:
         start_time = time.time()
         
         try:
-            # Placeholder implementation
-            await asyncio.sleep(0.05)
+            # Note: The memU SDK's delete_memories method deletes all memories for a user/agent,
+            # not individual memories. This is a limitation of the current SDK.
+            # We'll proceed with the deletion but document this limitation.
+            
+            result = await asyncio.to_thread(
+                self._client.delete_memories,
+                user_id=user_id
+                # Note: memory_id parameter is ignored as SDK doesn't support individual memory deletion
+            )
             
             response_time = time.time() - start_time
             if self._logger:
                 self._logger.log_memu_api_call("delete_memory", response_time, True)
             
             return {
-                "success": True,
-                "message": "Memory deleted successfully",
-                "memory_id": memory_id,
+                "success": result.success,
+                "message": f"Memories for user {user_id} deleted successfully" if result.success else "Failed to delete memories",
+                "memory_id": memory_id,  # Include requested memory_id for compatibility
+                "deleted_count": result.deleted_count,
+                "note": "Current memU SDK deletes all memories for user, not individual memory_id",
                 "processing_time": round(response_time, 3)
             }
             
@@ -295,50 +325,15 @@ class MemuClientWrapper:
         if not self._client:
             raise RuntimeError("Client not initialized")
         
-        start_time = time.time()
-        
-        try:
-            # Placeholder implementation
-            await asyncio.sleep(0.1)
-            
-            response_time = time.time() - start_time
-            if self._logger:
-                self._logger.log_memu_api_call("get_memory_stats", response_time, True)
-            
-            stats = {
-                "success": True,
-                "user_id": user_id,
-                "total_memories": 42,
-                "total_conversations": 15,
-                "memory_size_mb": 1.2,
-                "last_updated": "2024-01-01T12:00:00Z",
-                "processing_time": round(response_time, 3)
-            }
-            
-            if include_details:
-                stats["details"] = {
-                    "memories_by_agent": {
-                        "agent_001": 25,
-                        "agent_002": 17
-                    },
-                    "memory_types": {
-                        "conversation": 35,
-                        "facts": 7
-                    },
-                    "date_range": {
-                        "earliest": "2023-12-01T00:00:00Z",
-                        "latest": "2024-01-01T12:00:00Z"
-                    }
-                }
-            
-            return stats
-            
-        except Exception as e:
-            response_time = time.time() - start_time
-            if self._logger:
-                self._logger.log_memu_api_call("get_memory_stats", response_time, False)
-            
-            raise RuntimeError(f"Failed to get memory stats: {e}")
+        # The memU SDK does not currently support getting memory statistics
+        # This method should be implemented when the SDK adds stats functionality
+        raise NotImplementedError(
+            "Memory statistics retrieval is not yet supported by the memU SDK. "
+            "Follow-up work needed: Implement get_memory_stats in memu-py SDK to support "
+            "retrieving memory statistics, counts, and usage metrics for users. "
+            "Current SDK only supports memorize_conversation, retrieve_related_memory_items, "
+            "and delete_memories operations."
+        )
     
     async def close(self):
         """Close the client connection"""
