@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 from memu_mcp_server.config import Config
 from memu_mcp_server.memu_client import MemuClientWrapper
 from memu_mcp_server.tools import MemoryTools
-from memu_mcp_server.logger import setup_logger
+from memu_mcp_server.logger import setup_logger, MemuLogger
 
 
 async def main():
@@ -37,7 +37,8 @@ async def main():
         return
     
     # Setup logger
-    logger = setup_logger(config.log_level)
+    bound_logger = setup_logger(config.log_level)
+    logger = MemuLogger(bound_logger)
     print(f"✓ Logger initialized (level: {config.log_level})")
     
     # Initialize memU client

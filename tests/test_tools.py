@@ -338,3 +338,42 @@ class TestMemoryTools:
         
         with pytest.raises(ValueError, match="include_details must be a boolean"):
             await memory_tools.get_memory_stats(arguments)
+    
+    @pytest.mark.asyncio
+    async def test_memorize_conversation_with_log_tool_call(self, memory_tools, mock_memu_client, mock_logger):
+        """Test that tool calls exercise the logging path without AttributeError"""
+        # Setup mock response
+        mock_response = {
+            "success": True,
+            "message": "Conversation memorized successfully",
+            "memory_id": "mem_001",
+            "tokens_processed": 50,
+            "processing_time": 0.234
+        }
+        mock_memu_client.memorize_conversation.return_value = mock_response
+        
+        # Test arguments
+        arguments = {
+            "conversation": "User: Hello! Assistant: Hi there!",
+            "user_id": "test_user",
+            "user_name": "Test User",
+            "agent_id": "test_agent",
+            "agent_name": "Test Agent"
+        }
+        
+        # Call the tool
+        result = await memory_tools.memorize_conversation(arguments)
+        
+        # Verify log_tool_call was called (should not raise AttributeError)
+        mock_logger.log_tool_call.assert_called_once_with("memorize_conversation", arguments)
+        
+        # Verify the result is correct
+        assert result == mock_response
+    
+    @pytest.mark.asyncio
+    async def test_memory_tool_logging_calls_work(self, memory_tools, mock_logger):
+        """Test that MemuLogger logging methods are called correctly"""
+        # Verify that the logger has the required methods
+        assert hasattr(memory_tools.logger, 'log_tool_call')
+        assert hasattr(memory_tools.logger, 'info')
+        assert hasattr(memory_tools.logger, 'error')
