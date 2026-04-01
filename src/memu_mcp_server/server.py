@@ -10,18 +10,8 @@ from mcp.server.models import InitializationOptions
 from mcp.types import (
     CallToolRequest,
     CallToolResult,
-    GetPromptRequest,
-    GetPromptResult,
-    GetResourceRequest,
-    GetResourceResult,
-    ListPromptsRequest,
-    ListPromptsResult,
-    ListResourcesRequest,
-    ListResourcesResult,
     ListToolsRequest,
     ListToolsResult,
-    Prompt,
-    Resource,
     TextContent,
     Tool,
     INTERNAL_ERROR,
@@ -31,7 +21,7 @@ from mcp.types import (
 from .config import Config
 from .memu_client import MemuClientWrapper
 from .tools import MemoryTools
-from .logger import setup_logger
+from .logger import setup_logger, MemuLogger
 
 
 class MemuMCPServer:
@@ -39,7 +29,8 @@ class MemuMCPServer:
     
     def __init__(self, config: Config):
         self.config = config
-        self.logger = setup_logger(config.log_level)
+        bound_logger = setup_logger(config.log_level)
+        self.logger = MemuLogger(bound_logger)
         self.mcp_server = Server("memu-mcp-server")
         self.memu_client = MemuClientWrapper(config)
         self.memory_tools = MemoryTools(self.memu_client, self.logger)
